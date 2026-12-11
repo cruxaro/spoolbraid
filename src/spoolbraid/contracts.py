@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 import re
 from typing import Annotated
 
@@ -46,8 +47,16 @@ def decode(value, limit=LIMIT):
     def invalid(_):
         raise IntegrationError("non-finite-json-value")
 
+    def finite(raw):
+        output = float(raw)
+        if not math.isfinite(output):
+            raise IntegrationError("non-finite-json-value")
+        return output
+
     try:
-        return json.loads(value, object_pairs_hook=unique, parse_constant=invalid)
+        return json.loads(
+            value, object_pairs_hook=unique, parse_constant=invalid, parse_float=finite
+        )
     except (ValueError, UnicodeError, RecursionError) as exc:
         raise IntegrationError("invalid-json") from exc
 

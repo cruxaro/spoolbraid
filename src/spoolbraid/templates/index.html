@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="eyebrow">Integration runtime</p><h1>{{ "Dead letters" if status=="DEAD" else "Deliveries" }}</h1>
+<div class="stats">
+{% for state,label in [("READY","Queued"),("RUNNING","Claimed"),("RETRY","Backing off"),("DEAD","Dead letters"),("DONE","Delivered")] %}
+<a href="/?status={{ state }}"><span>{{ label }}</span><strong class="{{ state|lower }}">{{ view.counts.get(state,0) }}</strong></a>
+{% endfor %}</div>
+<div class="heading"><h2>{{ "Recent " ~ status|lower if status else "Recent activity" }}</h2>{% if status %}<a href="/">Clear filter</a>{% endif %}</div>
+{% if rows %}<div class="scroll"><table><thead><tr><th scope="col">Delivery</th><th scope="col">Integration</th><th scope="col">Status</th><th scope="col">Attempts</th><th scope="col">Last result</th><th scope="col">Updated</th></tr></thead>
+<tbody>{% for row in rows %}<tr><th scope="row"><a href="/deliveries/{{ row.id }}">{{ row.upstream }}</a><small>{{ row.route }}</small></th><td>{{ row.name }}</td><td class="{{ row.state|lower }}">{{ row.state }}</td><td>{{ row.total }}</td><td>{{ row.result or "—" }}</td><td>{{ row.updated|utc }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="notice">No matching deliveries.</p>{% endif %}
+{% if view.unrouted %}<p class="muted">{{ view.unrouted }} accepted inputs matched no route.</p>{% endif %}
+{% endblock %}

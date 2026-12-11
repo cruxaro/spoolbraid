@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Delivery {{ row.upstream }}{% endblock %}
+{% block content %}<a class="back" href="/">← Deliveries</a>
+<div class="heading"><div><p class="eyebrow">Delivery · {{ row.route }}</p><h1>{{ row.upstream }}</h1></div>
+{% if row.state=="DEAD" %}<form method="post" action="/deliveries/{{ row.id }}/replay"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Replay dead letter</button></form>{% endif %}</div>
+<dl class="summary"><div><dt>State</dt><dd class="{{ row.state|lower }}">{{ row.state }}</dd></div><div><dt>Attempts</dt><dd>{{ row.total }}</dd></div><div><dt>Last result</dt><dd>{{ row.result or "—" }}</dd></div></dl>
+<div class="split"><section><h2>Execution history</h2><div class="scroll"><table><thead><tr><th scope="col">Observed UTC</th><th scope="col">Attempt</th><th scope="col">State</th><th scope="col">Detail</th></tr></thead><tbody>
+{% for entry in row.history %}<tr><td>{{ entry.at|utc }}</td><td>{{ entry.attempt }}</td><td class="{{ entry.status|lower }}">{{ entry.status }}</td><td>{{ entry.detail }}</td></tr>{% endfor %}</tbody></table></div></section>
+<aside><h2>Input record</h2><dl class="links"><dt>Delivery key</dt><dd>{{ row.id }}</dd><dt>Workflow revision</dt><dd>{{ row.workflow }}</dd></dl><pre>{{ payload }}</pre></aside></div>{% endblock %}

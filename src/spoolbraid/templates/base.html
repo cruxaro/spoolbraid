@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Deliveries{% endblock %} · SpoolBraid</title><link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}"></head>
+<body><a class="skip" href="#main">Skip to content</a><header><div class="mast"><a class="brand" href="/">SpoolBraid</a>
+{% if g.authed %}<nav aria-label="Workspace"><a href="/" {% if request.path=='/' %}aria-current="page"{% endif %}>Deliveries</a><a href="/connectors">Connectors</a><a href="/?status=DEAD">Dead letters</a></nav>
+<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">Sign out</button></form>{% endif %}</div></header>
+<main id="main" tabindex="-1">{% for text in get_flashed_messages() %}<p class="notice" role="status">{{ text }}</p>{% endfor %}
+{% block content %}{% endblock %}</main></body></html>
