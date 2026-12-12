@@ -100,9 +100,10 @@ def app_for(runtime, token, key):
                     "invalid signature or timestamp\n", status=401, mimetype="text/plain"
                 )
             raw = request.get_data()
-            if not hmac.compare_digest(
-                supplied, signed(secret(workflow.source.credential), stamp, raw)
-            ):
+            signing_key = secret(workflow.source.credential)
+            if len(signing_key) < 32:
+                raise IntegrationError("connector-credential-too-short")
+            if not hmac.compare_digest(supplied, signed(signing_key, stamp, raw)):
                 return Response(
                     "invalid signature or timestamp\n", status=401, mimetype="text/plain"
                 )
@@ -138,10 +139,9 @@ def app_for(runtime, token, key):
 
     @app.get("/")
     def index():
-        view = runtime.overview()
         status = request.args.get("status")
-        rows = [row for row in view["jobs"] if not status or row["state"] == status]
-        return render_template("index.html", view=view, rows=rows, status=status)
+        view = runtime.overview(status)
+        return render_template("index.html", view=view, rows=view["jobs"], status=status)
 
     @app.get("/connectors")
     def connectors():
@@ -157,6 +157,12 @@ def app_for(runtime, token, key):
             flash("Integration revision registered. " + ref[:12])
             return redirect(url_for("connectors"), 303)
         return render_template("register.html")
+
+    @app.post("/revisions/<ref>/activate")
+    def activate(ref):
+        runtime.activate(ref)
+        flash("Integration revision activated.")
+        return redirect(url_for("connectors"), 303)
 
     @app.get("/deliveries/<ref>")
     def inspect(ref):

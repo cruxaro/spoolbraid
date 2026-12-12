@@ -147,8 +147,9 @@ class LocalFile:
 def retry_after(value, now=None):
     if not value:
         return None
-    if value.isascii() and value.isdigit() and len(value) <= 10:
-        return int(value)
+    if value.isascii() and value.isdigit():
+        digits = value.lstrip("0")
+        return 10_000_000_000 if len(digits) > 10 else int(digits or "0")
     try:
         seconds = parsedate_to_datetime(value).timestamp() - (time.time() if now is None else now)
         return max(0, seconds)

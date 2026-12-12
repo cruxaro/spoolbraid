@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from waitress import serve
 
 from .contracts import LIMIT, IntegrationError, Workflow, decode, packed
+from .demo import create
 from .runtime import Runtime
 from .web import app_for
 
@@ -19,6 +20,7 @@ def main():
     parser.add_argument("--root", type=Path, default=Path("connectors"))
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("init")
+    sub.add_parser("demo")
     sub.add_parser("register").add_argument("manifest", type=Path)
     sub.add_parser("activate").add_argument("revision")
     sub.add_parser("poll").add_argument("integration")
@@ -37,6 +39,8 @@ def main():
         match args.cmd:
             case "init":
                 runtime.initialize()
+            case "demo":
+                print(packed(create(runtime)))
             case "register":
                 with args.manifest.open("rb") as stream:
                     data = Workflow.model_validate(decode(stream.read(LIMIT + 1)))

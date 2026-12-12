@@ -277,6 +277,11 @@ class Runtime:
             row = cx.execute("SELECT total FROM job WHERE id=? AND state='DEAD'", (ref,)).fetchone()
             if not row:
                 raise IntegrationError("only-dead-letters-can-be-replayed")
+            active_count = cx.execute(
+                "SELECT count(*) FROM job WHERE state IN ('READY','RETRY','RUNNING')"
+            ).fetchone()[0]
+            if active_count >= MAX_ACTIVE:
+                raise IntegrationError("execution-queue-full", transient=True)
             cx.execute(
                 "UPDATE job SET state='READY',attempt=0,updated=?,available=?,result=NULL "
                 "WHERE id=?",
@@ -301,7 +306,7 @@ class Runtime:
             ]
         return dict(row) | {"payload": json.loads(row["payload"]), "history": trail}
 
-    def overview(self):
+    def overview(self, status=None):
         with self.open() as cx:
             states = {
                 r["state"]: r["total"]
@@ -319,12 +324,20 @@ class Runtime:
                 for row in cx.execute(
                     "SELECT j.id,j.state,j.route,j.total,j.result,j.updated,i.upstream,w.name "
                     "FROM job j JOIN input i ON j.input=i.id JOIN workflow w ON i.workflow=w.ref "
-                    "ORDER BY j.updated DESC LIMIT 150"
+                    "WHERE (? IS NULL OR j.state=?) ORDER BY j.updated DESC LIMIT 150",
+                    (status, status),
                 )
             ]
             sent = cx.execute(
                 "SELECT count(*) FROM input WHERE route_status='UNROUTED'"
             ).fetchone()[0]
+            revisions = [
+                dict(row)
+                for row in cx.execute(
+                    "SELECT w.ref,w.name,w.version, a.ref IS NOT NULL AS is_active "
+                    "FROM workflow w LEFT JOIN active a ON a.ref=w.ref ORDER BY w.name,w.rowid DESC LIMIT 150"
+                )
+            ]
             sink_health = [
                 dict(row)
                 for row in cx.execute(
@@ -339,6 +352,7 @@ class Runtime:
             "counts": states,
             "sources": sources,
             "sink_health": sink_health,
+            "revisions": revisions,
             "jobs": deliveries,
             "unrouted": sent,
         }
@@ -381,14 +395,12 @@ def enqueue(cx, ref, workflow, upstream, payload, now):
     except IntegrationError as exc:
         invalid = exc.code
         routes = [("intake-validation", "DEAD")]
-    if (
-        routes
-        and cx.execute(
+    if routes and any(status == "READY" for _, status in routes):
+        active_count = cx.execute(
             "SELECT count(*) FROM job WHERE state IN ('READY','RETRY','RUNNING')"
         ).fetchone()[0]
-        >= MAX_ACTIVE
-    ):
-        raise IntegrationError("execution-queue-full", transient=True)
+        if active_count + len(routes) > MAX_ACTIVE:
+            raise IntegrationError("execution-queue-full", transient=True)
     cx.execute(
         "INSERT INTO input VALUES (?,?,?,?,?,?)",
         (event_key, upstream, ref, now, body, "ROUTED" if routes else "UNROUTED"),
