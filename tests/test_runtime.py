@@ -264,3 +264,20 @@ def test_retry_header_calendar_and_source_schema():
         Workflow.model_validate(
             manifest().model_dump() | {"input_schema": {"$ref": "https://example.invalid/"}}
         )
+
+
+def test_failed_initialization_leaves_the_path_available_for_retry(tmp_path, monkeypatch):
+    from spoolbraid import runtime as runtime_module
+
+    connector = tmp_path / "connectors"
+    connector.mkdir()
+    database = tmp_path / "fresh.sqlite"
+    runtime = Runtime(database, connector)
+    with monkeypatch.context() as interrupted:
+        interrupted.setattr(runtime_module, "DDL", "invalid SQL")
+        with pytest.raises(sqlite3.OperationalError):
+            runtime.initialize()
+    assert not database.exists()
+    assert {entry.name for entry in tmp_path.iterdir()} == {"connectors"}
+    runtime.initialize()
+    assert runtime.overview()["counts"] == {}

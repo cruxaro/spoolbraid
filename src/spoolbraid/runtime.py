@@ -4,6 +4,8 @@ import secrets
 import sqlite3
 import time
 from contextlib import closing, contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from .connectors import CONNECTORS, open_connector
 from .contracts import (
@@ -65,11 +67,15 @@ class Runtime:
     def initialize(self):
         if not self.root.is_dir():
             raise IntegrationError("connector-root-must-be-a-directory")
-        descriptor = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        os.close(descriptor)
-        with closing(sqlite3.connect(self.path)) as cx:
-            cx.execute("PRAGMA journal_mode=WAL")
-            cx.executescript(DDL)
+        with TemporaryDirectory(prefix=".spoolbraid-", dir=self.path.parent) as directory:
+            staged = Path(directory) / "runtime.sqlite"
+            descriptor = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            os.close(descriptor)
+            with closing(sqlite3.connect(staged)) as cx:
+                cx.execute("PRAGMA journal_mode=WAL")
+                cx.executescript(DDL)
+            # The last connection closes and checkpoints the WAL before publication.
+            os.link(staged, self.path)
 
     @contextmanager
     def open(self, write=False):
